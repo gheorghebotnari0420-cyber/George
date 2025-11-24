@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>AI Place Recommender</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Simple, clean styling -->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: #f3f4f6;
+        color: #111827;
+      }
+
+      .page {
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        padding: 40px 16px;
+      }
+
+      .shell {
+        width: 100%;
+        max-width: 960px;
+        background: white;
+        border-radius: 24px;
+        box-shadow: 0 20px 40px rgba(15, 23, 42, 0.12);
+        padding: 32px;
+      }
+
+      .header {
+        text-align: center;
+        margin-bottom: 32px;
+      }
+
+      .title {
+        font-size: 32px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .subtitle {
+        color: #6b7280;
+        font-size: 14px;
+      }
+
+      .search-bar {
+        display: flex;
+        gap: 8px;
+        margin-top: 24px;
+      }
+
+      .search-input {
+        flex: 1;
+        padding: 12px 14px;
+        border-radius: 999px;
+        border: 1px solid #e5e7eb;
+        font-size: 14px;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+
+      .search-input:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+      }
+
+      .search-button {
+        padding: 12px 20px;
+        border-radius: 999px;
+        border: none;
+        background: #2563eb;
+        color: white;
+        font-weight: 600;
+        font-size: 14px;
+        cursor: pointer;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.15s, transform 0.05s;
+      }
+
+      .search-button:hover {
+        background: #1d4ed8;
+      }
+
+      .search-button:active {
+        transform: translateY(1px);
+      }
+
+      .search-button:disabled {
+        opacity: 0.6;
+        cursor: default;
+        transform: none;
+      }
+
+      .main-card {
+        margin-top: 24px;
+        border-radius: 20px;
+        border: 1px solid #e5e7eb;
+        padding: 24px;
+      }
+
+      .place-title {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+
+      .place-address {
+        font-size: 13px;
+        color: #6b7280;
+        margin-bottom: 12px;
+      }
+
+      .place-description {
+        font-size: 14px;
+        color: #374151;
+        line-height: 1.5;
+      }
+
+      .small-button {
+        margin-top: 18px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid #e5e7eb;
+        background: #f9fafb;
+        font-size: 13px;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+
+      .small-button:hover {
+        background: #e5e7eb;
+      }
+
+      .map-card {
+        margin-top: 20px;
+        border-radius: 20px;
+        border: 1px solid #e5e7eb;
+        padding: 16px 16px 20px;
+      }
+
+      .map-title {
+        font-size: 15px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+
+      .map-frame {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        height: 260px;
+      }
+
+      .map-caption {
+        margin-top: 10px;
+        font-size: 13px;
+        color: #4b5563;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .status-row {
+        margin-top: 12px;
+        font-size: 13px;
+        color: #6b7280;
+      }
+
+      .status-row strong {
+        color: #111827;
+      }
+
+      .error {
+        margin-top: 12px;
+        font-size: 13px;
+        color: #b91c1c;
+      }
+
+      .footer {
+        margin-top: 24px;
+        text-align: right;
+        font-size: 11px;
+        color: #9ca3af;
+      }
+
+      @media (max-width: 640px) {
+        .shell {
+          padding: 20px;
+        }
+        .title {
+          font-size: 24px;
+        }
+        .search-bar {
+          flex-direction: column;
+        }
+        .search-button {
+          justify-content: center;
+        }
+      }
+    </style>
+
+    <!-- React + ReactDOM + Babel (for JSX in browser) -->
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.development.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+    ></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState } = React;
+
+      // TODO: replace this with your PRODUCTION n8n webhook URL
+      const N8N_WEBHOOK_URL =
+        "https://YOUR-PRODUCTION-N8N-DOMAIN/webhook/YOUR-PATH";
+
+      function App() {
+        const [query, setQuery] = useState("Italian restaurant in London");
+        const [loading, setLoading] = useState(false);
+        const [error, setError] = useState("");
+        const [place, setPlace] = useState(null);
+        const [raw, setRaw] = useState(null);
+
+        const handleSubmit = async (e) => {
+          e.preventDefault();
+          if (!query.trim()) return;
+
+          if (!N8N_WEBHOOK_URL.includes("http")) {
+            alert(
+              "Please update N8N_WEBHOOK_URL in the HTML to your real n8n webhook."
+            );
+            return;
+          }
+
+          setLoading(true);
+          setError("");
+          setPlace(null);
+
+          try {
+            const res = await fetch(N8N_WEBHOOK_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query }),
+            });
+
+            if (!res.ok) {
+              throw new Error("Request failed with status " + res.status);
+            }
+
+            const data = await res.json();
+            setRaw(data);
+
+            // Expecting: { name, address, description, lat, lng }
+            if (!data || !data.name) {
+              throw new Error(
+                "The response did not contain a 'name' field. Check your n8n Edit Fields mapping."
+              );
+            }
+
+            setPlace({
+              name: data.name,
+              address: data.address || "London, UK",
+              description: data.description || "",
+              lat: data.lat || "",
+              lng: data.lng || "",
+            });
+          } catch (err) {
+            console.error(err);
+            setError(err.message || "Something went wrong.");
+          } finally {
+            setLoading(false);
+          }
+        };
+
+        const handleReset = () => {
+          setPlace(null);
+          setError("");
+        };
+
+        const mapSrc = place
+          ? place.lat && place.lng
+            ? // If lat/lng present, center on them
+              `https://www.google.com/maps?q=${encodeURIComponent(
+                place.lat + "," + place.lng
+              )}&hl=en&z=14&output=embed`
+            : // Otherwise, search by address text
+              `https://www.google.com/maps?q=${encodeURIComponent(
+                place.address || place.name
+              )}&hl=en&z=14&output=embed`
+          : "";
+
+        return (
+          <div className="page">
+            <div className="shell">
+              <header className="header">
+                <div className="badge">
+                  <span>⚡ AI-Powered</span>
+                  <span>London Only</span>
+                </div>
+                <h1 className="title">AI Place Recommender</h1>
+                <p className="subtitle">
+                  Describe your ideal spot in London and get a tailored
+                  recommendation with a live map.
+                </p>
+
+                <form className="search-bar" onSubmit={handleSubmit}>
+                  <input
+                    className="search-input"
+                    type="text"
+                    placeholder="e.g. Cozy cocktail bar in Shoreditch"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  <button
+                    className="search-button"
+                    type="submit"
+                    disabled={loading}
+                  >
+                    {loading ? "Finding…" : "Get Recommendation"}
+                  </button>
+                </form>
+
+                <div className="status-row">
+                  <strong>Status:</strong>{" "}
+                  {loading
+                    ? "Contacting your n8n + Gemini workflow…"
+                    : place
+                    ? "Recommendation ready."
+                    : "Waiting for your request."}
+                </div>
+                {error && <div className="error">⚠ {error}</div>}
+              </header>
+
+              {place && (
+                <>
+                  <section className="main-card">
+                    <h2 className="place-title">{place.name}</h2>
+                    <div className="place-address">{place.address}</div>
+                    <p className="place-description">{place.description}</p>
+
+                    <button className="small-button" onClick={handleReset}>
+                      Search Again
+                    </button>
+                  </section>
+
+                  <section className="map-card">
+                    <h3 className="map-title">Location Map</h3>
+                    {mapSrc ? (
+                      <iframe
+                        className="map-frame"
+                        src={mapSrc}
+                        loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                        allowFullScreen
+                        title="Location map"
+                      ></iframe>
+                    ) : (
+                      <p className="place-description">
+                        No coordinates or address available to show a map.
+                      </p>
+                    )}
+                    <div className="map-caption">
+                      Showing approximate location for <strong>{place.name}</strong>.
+                    </div>
+                  </section>
+                </>
+              )}
+
+              {!place && !loading && (
+                <section className="main-card">
+                  <p className="place-description">
+                    Start by telling the AI what kind of place you&apos;re
+                    looking for in London. For example:
+                  </p>
+                  <ul
+                    className="place-description"
+                    style={{ marginTop: "10px", paddingLeft: "18px" }}
+                  >
+                    <li>Italian restaurant near Soho</li>
+                    <li>Cozy coffee shop to work from in Shoreditch</li>
+                    <li>Rooftop bar with city views</li>
+                  </ul>
+                </section>
+              )}
+
+              <footer className="footer">
+                Built with React + n8n + Gemini • London recommendations
+              </footer>
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
